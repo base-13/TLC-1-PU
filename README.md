@@ -9,8 +9,9 @@ TLC-1-PU (short for Tiny Learning Computer 1 - Processing Unit) is a tiny 32bit 
 - 16bit instruction width
 - caching for 2 instructions
 - a custom ISA inspired from RISC-V and ARM
+- 35 unique instructions
 
-[instruction encoding summary](isa_sum.png)
+![Instruction encoding summary](isa_sum.png)
 
 ## Note:
 
