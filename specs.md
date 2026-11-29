@@ -1,5 +1,0 @@
-- 16 bit instruction width
-- 32 bit address width
-- 8x32b registers - r0 is PC - r1 is LR
-- little endian
-- multicycle
