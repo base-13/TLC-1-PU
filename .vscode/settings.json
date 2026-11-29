@@ -1,0 +1,4 @@
+{
+  "verilog.linting.linter": "verible-verilog-lint",
+  "verilog.linting.verilator.includePath": ["rtl/include"]
+}
