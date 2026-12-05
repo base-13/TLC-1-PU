@@ -167,6 +167,26 @@ module control_unit (
     end
   endfunction
 
+  function automatic iupdate_flags;
+    input flag_m, flag_c, flag_n, flag_v, flag_z;
+
+    begin
+      if (mode == PRIVILEGED) begin
+        mode = flag_m;
+
+        p_n  = flag_n;
+        p_c  = flag_c;
+        p_v  = flag_v;
+        p_z  = flag_z;
+      end else begin
+        r_n = flag_n;
+        r_c = flag_c;
+        r_v = flag_v;
+        r_z = flag_z;
+      end
+    end
+  endfunction
+
   always @(posedge clk) begin
     state   = next_state;
     r_write = 0;
@@ -238,7 +258,7 @@ module control_unit (
         decoder_enable <= 0;
 
         case (opcode)
-          `ADD, `SUB, `MUL, `AND, `OR, `XOR, `LS, `RS, `ARS, `RRS: begin
+          `ADD, `SUB, `MUL, `AND, `OR, `XOR, `LS, `RS, `ARS, `RRS, `ADC: begin
             r1_read_addr = r1;
             r2_read_addr = r2;
 
@@ -256,15 +276,21 @@ module control_unit (
               `RS:  alu_opcode = `ALU_RS;
               `ARS: alu_opcode = `ALU_ARS;
               `RRS: alu_opcode = `ALU_RRS;
+              `ADC: alu_opcode = `ALU_ADD;
             endcase
+
+            update_flags();
+
+            if (alu_opcode == `ADC) begin
+              alu_a = get_c();
+              alu_b = alu_result;
+            end
 
             r_write_addr  <= r3;
             r_write_value <= alu_result;
             r_write       <= 1;
 
-            update_flags();
-
-            next_state <= r3 == 0 ? IFETCH : PC_ADVANCE;
+            next_state    <= r3 == 0 ? IFETCH : PC_ADVANCE;
           end
 
           `ILS, `IRS, `IARS, `IRRS: begin
@@ -385,6 +411,29 @@ module control_unit (
             endcase
           end
 
+          `LVAL: begin
+            r1_read_addr = 7;
+
+            r_write_addr  <= 7;
+            r_write_value <= {r1_read_value[31:10], imm};
+            r_write       <= 1;
+          end
+
+          `MFR: begin
+            r1_read_addr = r1;
+
+            r_write_addr  <= r1;
+            r_write_value <= {r1_read_value[31:5], mode, get_c(), get_n(), get_v(), get_z()};
+            r_write       <= 1;
+          end
+
+          `MRF: begin
+            r1_read_addr = r1;
+
+            iupdate_flags(r1_read_value[4], r1_read_value[3], r1_read_value[2], r1_read_value[1],
+                          r1_read_value[0]);
+          end
+
           `LOAD, `STORE: begin
             if (exec_ret_state == 0) begin
               // sign extend imm6
@@ -468,8 +517,12 @@ module control_unit (
           end
 
           `HALT: begin
-            halted     <= 1;
-            next_state <= HALTED;
+            if (mode == PRIVILEGED) begin
+              halted     <= 1;
+              next_state <= HALTED;
+            end else begin
+              next_state <= PC_ADVANCE;
+            end
           end
 
           `ALOAD, `ASTORE: begin
