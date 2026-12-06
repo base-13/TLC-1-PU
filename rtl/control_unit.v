@@ -70,6 +70,7 @@ module control_unit (
   reg p_n, p_z, p_c, p_v;
   reg r_n, r_z, r_c, r_v;
   wire alu_n, alu_z, alu_c, alu_v;
+  wire alu_w_c, alu_w_v;
 
   wire [`WORD_SIZE-1:0] pc;
 
@@ -117,7 +118,10 @@ module control_unit (
       .flag_n(alu_n),
       .flag_z(alu_z),
       .flag_c(alu_c),
-      .flag_v(alu_v)
+      .flag_v(alu_v),
+
+      .write_c(alu_w_c),
+      .write_v(alu_w_v)
   );
 
   function automatic is_buffer_valid;
@@ -154,14 +158,14 @@ module control_unit (
   function automatic update_flags;
     begin
       if (mode == PRIVILEGED) begin
+        if (alu_w_c) p_c = alu_c;
         p_n = alu_n;
-        p_c = alu_c;
-        p_v = alu_v;
+        if (alu_w_v) p_v = alu_v;
         p_z = alu_z;
       end else begin
+        if (alu_w_c) r_c = alu_c;
         r_n = alu_n;
-        r_c = alu_c;
-        r_v = alu_v;
+        if (alu_w_v) r_v = alu_v;
         r_z = alu_z;
       end
     end
@@ -174,13 +178,13 @@ module control_unit (
       if (mode == PRIVILEGED) begin
         mode = flag_m;
 
-        p_n  = flag_n;
         p_c  = flag_c;
+        p_n  = flag_n;
         p_v  = flag_v;
         p_z  = flag_z;
       end else begin
-        r_n = flag_n;
         r_c = flag_c;
+        r_n = flag_n;
         r_v = flag_v;
         r_z = flag_z;
       end
@@ -192,18 +196,18 @@ module control_unit (
     r_write = 0;
 
     if (reset) begin
-      p_n            <= 0;
       p_c            <= 0;
+      p_n            <= 0;
       p_v            <= 0;
       p_z            <= 0;
 
-      r_n            <= 0;
       r_c            <= 0;
+      r_n            <= 0;
       r_v            <= 0;
       r_z            <= 0;
 
-      alu_n          <= 0;
       alu_c          <= 0;
+      alu_n          <= 0;
       alu_v          <= 0;
       alu_z          <= 0;
 
