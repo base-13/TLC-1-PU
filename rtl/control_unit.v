@@ -257,395 +257,413 @@ module control_unit (
       EXECUTE: begin
         decoder_enable <= 0;
 
-        case (opcode)
-          `ADD, `SUB, `MUL, `AND, `OR, `XOR, `LS, `RS, `ARS, `RRS, `ADC: begin
-            r1_read_addr = r1;
-            r2_read_addr = r2;
+        if (invalid_instruction) begin
+          r_write_addr  <= 0;
+          r_write_value <= 32'h8;  // invalid instruction exception vector
+          r_write       <= 1;
 
-            alu_a        = r1_read_value;
-            alu_b        = r2_read_value;
-
-            case (opcode)
-              `ADD: alu_opcode = `ALU_ADD;
-              `SUB: alu_opcode = `ALU_SUB;
-              `MUL: alu_opcode = `ALU_MUL;
-              `AND: alu_opcode = `ALU_AND;
-              `OR:  alu_opcode = `ALU_OR;
-              `XOR: alu_opcode = `ALU_XOR;
-              `LS:  alu_opcode = `ALU_LS;
-              `RS:  alu_opcode = `ALU_RS;
-              `ARS: alu_opcode = `ALU_ARS;
-              `RRS: alu_opcode = `ALU_RRS;
-              `ADC: alu_opcode = `ALU_ADD;
-            endcase
-
-            update_flags();
-
-            if (alu_opcode == `ADC) begin
-              alu_a = get_c();
-              alu_b = alu_result;
-            end
-
-            r_write_addr  <= r3;
-            r_write_value <= alu_result;
-            r_write       <= 1;
-
-            next_state    <= r3 == 0 ? IFETCH : PC_ADVANCE;
-          end
-
-          `ILS, `IRS, `IARS, `IRRS: begin
-            r1_read_addr = r1;
-
-            alu_a = r1_read_value;
-            alu_b = imm;
-
-            case (opcode)
-              `LS:  alu_opcode = `ALU_LS;
-              `RS:  alu_opcode = `ALU_RS;
-              `ARS: alu_opcode = `ALU_ARS;
-              `RRS: alu_opcode = `ALU_RRS;
-            endcase
-
-            r_write_addr  <= r3;
-            r_write_value <= alu_result;
-            r_write       <= 1;
-
-            update_flags();
-
-            next_state <= r3 == 0 ? IFETCH : PC_ADVANCE;
-          end
-
-          `BZ, `BV, `BC, `BN, `BLT, `BGT, `BULE, `BUGT, `B: begin
-            // sign extend imm9
-            temp = {{22{imm[8]}}, imm, 0};
-
-            r_write_addr  <= 0;
-            r_write_value <= pc + $signed(temp);
-
-            case (opcode)
-              `BZ: begin
-                if (get_z()) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `BN: begin
-                if (get_n()) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `BC: begin
-                if (get_c()) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `BV: begin
-                if (get_v()) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `BLT: begin
-                if (get_n() != get_v()) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `BGT: begin
-                if (!get_z() & (get_n() == get_v())) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `BULE: begin
-                if (!get_c() | get_z()) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `BUGT: begin
-                if (get_c() & !get_z()) begin
-                  r_write <= 1;
-
-                  next_state <= IFETCH;
-                end else begin
-                  next_state <= PC_ADVANCE;
-                end
-              end
-
-              `B: begin
-                r_write <= 1;
-
-                next_state <= IFETCH;
-              end
-            endcase
-          end
-
-          `LVAL: begin
-            r1_read_addr = 7;
-
-            r_write_addr  <= 7;
-            r_write_value <= {r1_read_value[31:10], imm};
-            r_write       <= 1;
-          end
-
-          `MFR: begin
-            r1_read_addr = r1;
-
-            r_write_addr  <= r1;
-            r_write_value <= {r1_read_value[31:5], mode, get_c(), get_n(), get_v(), get_z()};
-            r_write       <= 1;
-          end
-
-          `MRF: begin
-            r1_read_addr = r1;
-
-            iupdate_flags(r1_read_value[4], r1_read_value[3], r1_read_value[2], r1_read_value[1],
-                          r1_read_value[0]);
-          end
-
-          `LOAD, `STORE: begin
-            if (exec_ret_state == 0) begin
-              // sign extend imm6
-              temp         = {{26{imm[5]}}, imm};
-
+          next_state    <= IFETCH;
+        end else begin
+          case (opcode)
+            `ADD, `SUB, `MUL, `AND, `OR, `XOR, `LS, `RS, `ARS, `RRS, `ADC: begin
               r1_read_addr = r1;
               r2_read_addr = r2;
-              temp         = $signed(temp) + r1_read_value;
 
-              mem_req_addr <= temp;
+              alu_a        = r1_read_value;
+              alu_b        = r2_read_value;
 
-              if (opcode == `LOAD) begin
-                mem_req_read  <= 1;
-                mem_req_write <= 0;
-              end else begin
-                mem_req_read  <= 0;
-                mem_req_write <= 1;
+              case (opcode)
+                `ADD: alu_opcode = `ALU_ADD;
+                `SUB: alu_opcode = `ALU_SUB;
+                `MUL: alu_opcode = `ALU_MUL;
+                `AND: alu_opcode = `ALU_AND;
+                `OR:  alu_opcode = `ALU_OR;
+                `XOR: alu_opcode = `ALU_XOR;
+                `LS:  alu_opcode = `ALU_LS;
+                `RS:  alu_opcode = `ALU_RS;
+                `ARS: alu_opcode = `ALU_ARS;
+                `RRS: alu_opcode = `ALU_RRS;
+                `ADC: alu_opcode = `ALU_ADD;
+              endcase
 
-                mem_wdata     <= r2_read_value;
+              update_flags();
+
+              if (alu_opcode == `ADC) begin
+                alu_a = get_c();
+                alu_b = alu_result;
               end
 
-              next_state <= MOP;
+              r_write_addr  <= r3;
+              r_write_value <= alu_result;
+              r_write       <= 1;
 
-              exec_ret_state <= 1;
-            end else if (exec_ret_state == 1) begin
-              next_state <= PC_ADVANCE;
-
-              mem_req_read <= 0;
-              mem_req_write <= 0;
-
-              if (opcode == `LOAD) begin
-                r_write_addr  <= r2;
-                r_write_value <= mem_rdata;
-                r_write       <= 1;
-
-                if (r2 == 0) next_state <= IFETCH;
-              end
-
-              exec_ret_state <= 0;
+              next_state    <= r3 == 0 ? IFETCH : PC_ADVANCE;
             end
-          end
 
-          `CMP: begin
-            r1_read_addr = r1;
-            r2_read_addr = r2;
-
-            alu_a        = r1_read_value;
-            alu_b        = r2_read_value << imm;
-            alu_opcode   = `ALU_SUB;
-
-            update_flags();
-
-            next_state <= PC_ADVANCE;
-          end
-
-          `SWI: begin
-            r_write_addr  <= 0;
-            r_write_value <= 32'h4;  // SW interrupt vector
-            r_write       <= 1;
-
-            mode          <= PRIVILEGED;
-
-            next_state    <= IFETCH;
-          end
-
-          `CP: begin
-            // sign extend imm6
-            temp         = {{26{imm[5]}}, imm};
-
-            r1_read_addr = r1;
-            temp         = $signed(temp) + r1_read_value;
-
-            r_write_addr  <= r3;
-            r_write_value <= temp;
-            r_write       <= 1;
-
-            next_state    <= r3 == 0 ? IFETCH : PC_ADVANCE;
-          end
-
-          `HALT: begin
-            if (mode == PRIVILEGED) begin
-              halted     <= 1;
-              next_state <= HALTED;
-            end else begin
-              next_state <= PC_ADVANCE;
-            end
-          end
-
-          `ALOAD, `ASTORE: begin
-            if (exec_ret_state == 0) begin
-              mem_lock <= 1;
-
-              // sign extend imm6
-              temp         = {{26{imm[5]}}, imm};
-
+            `ILS, `IRS, `IARS, `IRRS: begin
               r1_read_addr = r1;
-              r2_read_addr = r2;
-              temp         = $signed(temp) + r1_read_value;
 
-              mem_req_addr <= temp;
+              alu_a = r1_read_value;
+              alu_b = imm;
 
-              if (opcode == `ALOAD) begin
-                mem_req_read  <= 1;
-                mem_req_write <= 0;
-              end else begin
-                mem_req_read <= 0;
-                mem_req_write <= 1;
+              case (opcode)
+                `LS:  alu_opcode = `ALU_LS;
+                `RS:  alu_opcode = `ALU_RS;
+                `ARS: alu_opcode = `ALU_ARS;
+                `RRS: alu_opcode = `ALU_RRS;
+              endcase
 
-                mem_wdata <= r2_read_value;
-              end
+              r_write_addr  <= r3;
+              r_write_value <= alu_result;
+              r_write       <= 1;
 
-              next_state <= MOP;
+              update_flags();
 
-              exec_ret_state <= 1;
-            end else if (exec_ret_state == 1) begin
-              next_state <= PC_ADVANCE;
-
-              mem_req_read <= 0;
-              mem_req_write <= 0;
-
-              if (opcode == `ALOAD) begin
-
-                r_write_addr  <= r2;
-                r_write_value <= mem_rdata;
-                r_write       <= 1;
-
-                if (r2 == 0) next_state <= IFETCH;
-              end
-
-              exec_ret_state <= 0;
-
-              mem_lock <= 0;
+              next_state <= r3 == 0 ? IFETCH : PC_ADVANCE;
             end
-          end
 
-          `BL: begin
-            if (exec_ret_state == 0) begin
+            `BZ, `BV, `BC, `BN, `BLT, `BGT, `BULE, `BUGT, `B: begin
               // sign extend imm9
               temp = {{22{imm[8]}}, imm, 0};
 
-              // write LR
-              r_write_addr   <= 1;
-              r_write_value  <= pc;
-              r_write        <= 1;
+              r_write_addr  <= 0;
+              r_write_value <= pc + $signed(temp);
 
-              exec_ret_state <= 1;
-            end else if (exec_ret_state == 1) begin
-              r1_read_addr   <= r1;
+              case (opcode)
+                `BZ: begin
+                  if (get_z()) begin
+                    r_write <= 1;
 
-              r_write_addr   <= 0;
-              r_write_value  <= $signed(temp) + r1_read_value;
-              r_write        <= 1;
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
 
-              next_state     <= IFETCH;
+                `BN: begin
+                  if (get_n()) begin
+                    r_write <= 1;
 
-              exec_ret_state <= 0;
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
+
+                `BC: begin
+                  if (get_c()) begin
+                    r_write <= 1;
+
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
+
+                `BV: begin
+                  if (get_v()) begin
+                    r_write <= 1;
+
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
+
+                `BLT: begin
+                  if (get_n() != get_v()) begin
+                    r_write <= 1;
+
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
+
+                `BGT: begin
+                  if (!get_z() & (get_n() == get_v())) begin
+                    r_write <= 1;
+
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
+
+                `BULE: begin
+                  if (!get_c() | get_z()) begin
+                    r_write <= 1;
+
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
+
+                `BUGT: begin
+                  if (get_c() & !get_z()) begin
+                    r_write <= 1;
+
+                    next_state <= IFETCH;
+                  end else begin
+                    next_state <= PC_ADVANCE;
+                  end
+                end
+
+                `B: begin
+                  r_write <= 1;
+
+                  next_state <= IFETCH;
+                end
+              endcase
             end
-          end
 
-          `SWAP: begin
-            if (exec_ret_state == 0) begin
-              mem_lock <= 1;
+            `LVAL: begin
+              r1_read_addr = 7;
 
+              r_write_addr  <= 7;
+              r_write_value <= {r1_read_value[31:10], imm};
+              r_write       <= 1;
+            end
+
+            `MFR: begin
+              r1_read_addr = r1;
+
+              r_write_addr  <= r1;
+              r_write_value <= {r1_read_value[31:5], mode, get_c(), get_n(), get_v(), get_z()};
+              r_write       <= 1;
+
+              next_state    <= PC_ADVANCE;
+            end
+
+            `MRF: begin
+              r1_read_addr = r1;
+
+              iupdate_flags(r1_read_value[4], r1_read_value[3], r1_read_value[2], r1_read_value[1],
+                            r1_read_value[0]);
+
+              next_state <= PC_ADVANCE;
+            end
+
+            `LOAD, `STORE: begin
+              if (exec_ret_state == 0) begin
+                // sign extend imm6
+                temp         = {{26{imm[5]}}, imm};
+
+                r1_read_addr = r1;
+                r2_read_addr = r2;
+                temp         = $signed(temp) + r1_read_value;
+
+                mem_req_addr <= temp;
+
+                if (opcode == `LOAD) begin
+                  mem_req_read  <= 1;
+                  mem_req_write <= 0;
+                end else begin
+                  mem_req_read  <= 0;
+                  mem_req_write <= 1;
+
+                  mem_wdata     <= r2_read_value;
+                end
+
+                next_state <= MOP;
+
+                exec_ret_state <= 1;
+              end else if (exec_ret_state == 1) begin
+                next_state <= PC_ADVANCE;
+
+                mem_req_read <= 0;
+                mem_req_write <= 0;
+
+                if (opcode == `LOAD) begin
+                  r_write_addr  <= r2;
+                  r_write_value <= mem_rdata;
+                  r_write       <= 1;
+
+                  if (r2 == 0) next_state <= IFETCH;
+                end
+
+                exec_ret_state <= 0;
+              end
+            end
+
+            `CMP: begin
+              r1_read_addr = r1;
+              r2_read_addr = r2;
+
+              alu_a        = r1_read_value;
+              alu_b        = r2_read_value << imm;
+              alu_opcode   = `ALU_SUB;
+
+              update_flags();
+
+              next_state <= PC_ADVANCE;
+            end
+
+            `SWI: begin
+              r_write_addr  <= 0;
+              r_write_value <= 32'h4;  // SW interrupt vector
+              r_write       <= 1;
+
+              mode          <= PRIVILEGED;
+
+              next_state    <= IFETCH;
+            end
+
+            `CP: begin
               // sign extend imm6
               temp         = {{26{imm[5]}}, imm};
 
               r1_read_addr = r1;
-              r2_read_addr = r3;
               temp         = $signed(temp) + r1_read_value;
 
-              mem_req_addr   <= temp;
-              mem_req_read   <= 1;
-              mem_req_write  <= 0;
+              r_write_addr  <= r3;
+              r_write_value <= temp;
+              r_write       <= 1;
 
-              next_state     <= MOP;
-
-              exec_ret_state <= 1;
-            end else if (exec_ret_state == 1) begin
-              r_write_addr <= r3;
-              r_write_value = mem_rdata;
-
-              mem_wdata = r2_read_value;
-
-              mem_req_read   <= 0;
-              mem_req_read   <= 1;
-
-              next_state     <= MOP;
-
-              exec_ret_state <= 2;
-            end else if (exec_ret_state == 2) begin
-              mem_lock       <= 0;
-
-              next_state     <= r3 == 0 ? IFETCH : PC_ADVANCE;
-
-              exec_ret_state <= 0;
+              next_state    <= r3 == 0 ? IFETCH : PC_ADVANCE;
             end
-          end
 
-          `BD: begin
-            r1_read_addr = r1;
-            temp = r1_read_value + {{24{imm[6]}}, imm, 0};
+            `HALT: begin
+              if (mode == PRIVILEGED) begin
+                halted     <= 1;
+                next_state <= HALTED;
+              end else begin
+                next_state <= PC_ADVANCE;
+              end
+            end
 
-            r_write_addr  <= 0;
-            r_write_value <= tmep;
-            r_write       <= 1;
+            `ALOAD, `ASTORE: begin
+              if (exec_ret_state == 0) begin
+                mem_lock <= 1;
 
-            mode          <= RESTRICTED;
-          end
+                // sign extend imm6
+                temp         = {{26{imm[5]}}, imm};
 
-          default: begin
-          end
-        endcase
+                r1_read_addr = r1;
+                r2_read_addr = r2;
+                temp         = $signed(temp) + r1_read_value;
+
+                mem_req_addr <= temp;
+
+                if (opcode == `ALOAD) begin
+                  mem_req_read  <= 1;
+                  mem_req_write <= 0;
+                end else begin
+                  mem_req_read <= 0;
+                  mem_req_write <= 1;
+
+                  mem_wdata <= r2_read_value;
+                end
+
+                next_state <= MOP;
+
+                exec_ret_state <= 1;
+              end else if (exec_ret_state == 1) begin
+                next_state <= PC_ADVANCE;
+
+                mem_req_read <= 0;
+                mem_req_write <= 0;
+
+                if (opcode == `ALOAD) begin
+
+                  r_write_addr  <= r2;
+                  r_write_value <= mem_rdata;
+                  r_write       <= 1;
+
+                  if (r2 == 0) next_state <= IFETCH;
+                end
+
+                exec_ret_state <= 0;
+
+                mem_lock <= 0;
+              end
+            end
+
+            `BL: begin
+              if (exec_ret_state == 0) begin
+                // sign extend imm9
+                temp = {{22{imm[8]}}, imm, 0};
+
+                // write LR
+                r_write_addr   <= 1;
+                r_write_value  <= pc;
+                r_write        <= 1;
+
+                exec_ret_state <= 1;
+              end else if (exec_ret_state == 1) begin
+                r1_read_addr   <= r1;
+
+                r_write_addr   <= 0;
+                r_write_value  <= $signed(temp) + r1_read_value;
+                r_write        <= 1;
+
+                next_state     <= IFETCH;
+
+                exec_ret_state <= 0;
+              end
+            end
+
+            `SWAP: begin
+              if (exec_ret_state == 0) begin
+                mem_lock <= 1;
+
+                // sign extend imm6
+                temp         = {{26{imm[5]}}, imm};
+
+                r1_read_addr = r1;
+                r2_read_addr = r3;
+                temp         = $signed(temp) + r1_read_value;
+
+                mem_req_addr   <= temp;
+                mem_req_read   <= 1;
+                mem_req_write  <= 0;
+
+                next_state     <= MOP;
+
+                exec_ret_state <= 1;
+              end else if (exec_ret_state == 1) begin
+                r_write_addr <= r3;
+                r_write_value = mem_rdata;
+
+                mem_wdata = r2_read_value;
+
+                mem_req_read   <= 0;
+                mem_req_read   <= 1;
+
+                next_state     <= MOP;
+
+                exec_ret_state <= 2;
+              end else if (exec_ret_state == 2) begin
+                mem_lock       <= 0;
+
+                next_state     <= r3 == 0 ? IFETCH : PC_ADVANCE;
+
+                exec_ret_state <= 0;
+              end
+            end
+
+            `BD: begin
+              if (mode == PRIVILEGED) begin
+                r1_read_addr = r1;
+                temp = r1_read_value + {{24{imm[6]}}, imm, 0};
+
+                r_write_addr  <= 0;
+                r_write_value <= tmep;
+                r_write       <= 1;
+
+                mode          <= RESTRICTED;
+
+                next_state    <= IFETCH;
+              end else begin
+                next_state <= PC_ADVANCE;
+              end
+            end
+
+            default: begin
+            end
+          endcase
+        end
       end
 
       MOP: begin
