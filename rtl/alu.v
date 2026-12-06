@@ -15,11 +15,6 @@ module alu (
   reg [`WORD_SIZE:0] temp;
   reg signed [2*`WORD_SIZE-1:0] signed_prod;
 
-  reg flag_n = 0;
-  reg flag_z = 0;
-  reg flag_c = 0;
-  reg flag_v = 0;
-
   always @(*) begin
     result = 0;
     temp = 0;
