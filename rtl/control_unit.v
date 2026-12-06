@@ -317,7 +317,7 @@ module control_unit (
 
           `BZ, `BV, `BC, `BN, `BLT, `BGT, `BULE, `BUGT, `B: begin
             // sign extend imm9
-            temp = {{22{imm[8]}}, imm};
+            temp = {{22{imm[8]}}, imm, 0};
 
             r_write_addr  <= 0;
             r_write_value <= pc + $signed(temp);
@@ -437,7 +437,7 @@ module control_unit (
           `LOAD, `STORE: begin
             if (exec_ret_state == 0) begin
               // sign extend imm6
-              temp         = {{25{imm[5]}}, imm};
+              temp         = {{26{imm[5]}}, imm};
 
               r1_read_addr = r1;
               r2_read_addr = r2;
@@ -480,11 +480,8 @@ module control_unit (
             r1_read_addr = r1;
             r2_read_addr = r2;
 
-            // sign extend imm4
-            temp         = {{27{imm[3]}}, imm};
-
             alu_a        = r1_read_value;
-            alu_b        = r2_read_value + temp;
+            alu_b        = r2_read_value << imm;
             alu_opcode   = `ALU_SUB;
 
             update_flags();
@@ -504,7 +501,7 @@ module control_unit (
 
           `CP: begin
             // sign extend imm6
-            temp         = {{25{imm[5]}}, imm};
+            temp         = {{26{imm[5]}}, imm};
 
             r1_read_addr = r1;
             temp         = $signed(temp) + r1_read_value;
@@ -530,7 +527,7 @@ module control_unit (
               mem_lock <= 1;
 
               // sign extend imm6
-              temp         = {{25{imm[5]}}, imm};
+              temp         = {{26{imm[5]}}, imm};
 
               r1_read_addr = r1;
               r2_read_addr = r2;
@@ -575,7 +572,7 @@ module control_unit (
           `BL: begin
             if (exec_ret_state == 0) begin
               // sign extend imm9
-              temp = {{22{imm[8]}}, imm};
+              temp = {{22{imm[8]}}, imm, 0};
 
               // write LR
               r_write_addr   <= 1;
@@ -601,7 +598,7 @@ module control_unit (
               mem_lock <= 1;
 
               // sign extend imm6
-              temp         = {{25{imm[5]}}, imm};
+              temp         = {{26{imm[5]}}, imm};
 
               r1_read_addr = r1;
               r2_read_addr = r3;
@@ -633,6 +630,17 @@ module control_unit (
 
               exec_ret_state <= 0;
             end
+          end
+
+          `BD: begin
+            r1_read_addr = r1;
+            temp = r1_read_value + {{24{imm[6]}}, imm, 0};
+
+            r_write_addr  <= 0;
+            r_write_value <= tmep;
+            r_write       <= 1;
+
+            mode          <= RESTRICTED;
           end
 
           default: begin
