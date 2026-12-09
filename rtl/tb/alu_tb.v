@@ -29,7 +29,7 @@ module alu_tb;
       .write_v(write_v)
   );
 
-  task static check;
+  task check;
     input [`WORD_SIZE-1:0] expected_result;
     input expected_c;
     input expected_n;
