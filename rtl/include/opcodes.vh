@@ -9,51 +9,45 @@
 `define AND 3
 `define OR 4
 `define XOR 5
-`define NOT 5
-`define LS 6
-`define RS 7
-`define ARS 8
-`define RRS 9
-`define ADC 10
+`define NOT 6
+`define LS 7
+`define RS 8
+`define ARS 9
+`define RRS 10
+`define ADC 11
 
-`define ILS 11
-`define IRS 12
-`define IARS 13
-`define IRRS 14
+`define ILS 12
+`define IRS 13
+`define IARS 14
+`define IRRS 15
 
-`define BZ 15
-`define BV 16
-`define BC 17
-`define BN 18
-`define BLT 19
-`define BGT 20
-`define BULE 21
-`define BUGT 22
-`define B 23
+`define BZ 16
+`define BV 17
+`define BC 18
+`define BN 19
+`define BLT 20
+`define BGT 21
+`define BULE 22
+`define BUGT 23
+`define B 24
+`define BL 25
+`define BD 26
 
-`define LVAL 24
+`define LVAL 27
+`define CMP 28
+`define SWI 29
+`define CP 30
+`define HALT 31
 
-`define MFR 25
-`define MRF 26
+`define MFR 32
+`define MRF 33
 
-`define LOAD 27
-`define STORE 28
+`define LOAD 34
+`define STORE 35
 
-`define CMP 29
+`define ALOAD 36
+`define ASTORE 37
 
-`define SWI 30
-
-`define CP 31
-
-`define HALT 32
-
-`define ALOAD 33
-`define ASTORE 34
-
-`define BL 35
-
-`define SWAP 36
-
-`define BD 37
+`define SWAP 38
 
 `endif
