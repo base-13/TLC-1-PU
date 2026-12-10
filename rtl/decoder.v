@@ -101,7 +101,7 @@ module decoder (
             end
 
             3'b111: begin
-              imm[9:0] <= instruction[8:0];
+              imm[8:0] <= instruction[8:0];
 
               opcode   <= `B;
             end
