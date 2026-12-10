@@ -49,12 +49,19 @@ module decoder (
               endcase
 
             end
-            2'b10, 2'b11: begin
-              r1       <= instruction[2:0];
-              imm[6:0] <= instruction[9:3];
 
-              opcode   <= `BD;
+            2'b10, 2'b11: begin
+              if (instruction[15:10] != 1) begin
+                invalid_instruction <= 1;
+              end else begin
+                r1       <= instruction[2:0];
+                imm[6:0] <= instruction[9:3];
+
+                opcode   <= `BD;
+              end
             end
+
+            default: invalid_instruction <= 1;
           endcase
         end
 
@@ -144,6 +151,8 @@ module decoder (
         4'b1100: begin
           r1       <= instruction[2:0];
           imm[8:0] <= instruction[11:3];
+
+          opcode   <= `BL;
         end
 
         4'b1101: begin
