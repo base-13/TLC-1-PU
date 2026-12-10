@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from sys import argv
 
 
 class Opcode(Enum):
@@ -58,7 +59,7 @@ class Test:
     invalid_instruction: bool
 
 
-def decode(instruction: int) -> tuple[Opcode, int, int, int, int, bool] | None:
+def decode(instruction: int) -> tuple[Opcode, int, int, int, int, bool]:
     decoded_instruction = Opcode(0), 0, 0, 0, 0, True
 
     match (instruction & 0xFE00) >> 9:
@@ -287,7 +288,7 @@ def decode(instruction: int) -> tuple[Opcode, int, int, int, int, bool] | None:
                 (instruction >> 3) & 0b111,
                 0,
                 instruction & 0b111,
-                (instruction >> 6) & 0x3FF,
+                (instruction >> 6) & 0x3F,
                 False,
             )
 
@@ -321,15 +322,6 @@ def decode(instruction: int) -> tuple[Opcode, int, int, int, int, bool] | None:
     return decoded_instruction
 
 
-tests = []
-
-for test_i in range(2**16):
-    decoded_instr = decode(test_i)
-
-    if decoded_instr is not None:
-        tests.append(Test(test_i, *decoded_instr))
-
-
 def gen_test_string(test: Test) -> str:
     test_format = "test({instruction}, {opcode}, {r1}, {r2}, {r3}, {imm}, {invalid})"
 
@@ -344,20 +336,41 @@ def gen_test_string(test: Test) -> str:
     )
 
 
-test_file = f"""module decoder_tb;
+if len(argv) == 1:
+    tests = []
 
-  decoder_tb_helper h();
+    for test_i in range(2**16):
+        decoded_instr = decode(test_i)
 
-  initial begin
-    h.test_enable(32'hAAAA);
+        tests.append(Test(test_i, *decoded_instr))
 
-{'\n'.join([f'    h.{gen_test_string(test)};' for test in tests])}
+    test_file = f"""module decoder_tb;
 
-    h.finish();
-  end
+    decoder_tb_helper h();
 
-endmodule
-"""
+    initial begin
+        h.test_enable(32'hAAAA);
 
-with open(Path(__file__).resolve().parent / "decoder_tb.v", "w") as f:
-    f.write(test_file)
+    {'\n'.join([f'    h.{gen_test_string(test)};' for test in tests])}
+
+        h.finish();
+    end
+
+    endmodule
+    """
+
+    with open(Path(__file__).resolve().parent / "decoder_tb.v", "w") as f:
+        f.write(test_file)
+else:
+    for arg in argv[1:]:
+        instr = int(arg, 2)
+        decoded_instr = Test(instr, *decode(instr))
+
+        print(f"instr  : {decoded_instr.instruction:016b}")
+        print(f"opcode : {decoded_instr.opcode} {decoded_instr.opcode.value}")
+        print(f"r1     : {decoded_instr.r1:03b}")
+        print(f"r2     : {decoded_instr.r2:03b}")
+        print(f"r3     : {decoded_instr.r3:03b}")
+        print(f"imm    : {decoded_instr.imm:010b}")
+        print(f"invalid: {decoded_instr.invalid_instruction}")
+        print()
