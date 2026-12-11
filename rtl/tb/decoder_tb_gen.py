@@ -344,20 +344,20 @@ if len(argv) == 1:
 
         tests.append(Test(test_i, *decoded_instr))
 
-    test_file = f"""module decoder_tb;
-
-    decoder_tb_helper h();
-
-    initial begin
-        h.test_enable(32'hAAAA);
-
-    {'\n'.join([f'    h.{gen_test_string(test)};' for test in tests])}
-
-        h.finish();
-    end
-
-    endmodule
-    """
+    test_file = (
+        "module decoder_tb;\n"
+        "\n"
+        "decoder_tb_helper h();\n"
+        "\n"
+        "  initial begin\n"
+        "    h.test_enable(32'hAAAA);\n"
+        "\n"
+        f"{'\n'.join([f'    h.{gen_test_string(test)};' for test in tests])}\n"
+        "    h.finish();\n"
+        "  end\n"
+        "\n"
+        "endmodule\n"
+    )
 
     with open(Path(__file__).resolve().parent / "decoder_tb.v", "w") as f:
         f.write(test_file)

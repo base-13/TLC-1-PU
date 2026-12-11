@@ -1,11 +1,11 @@
 module decoder_tb;
 
-    decoder_tb_helper h();
+decoder_tb_helper h();
 
-    initial begin
-        h.test_enable(32'hAAAA);
+  initial begin
+    h.test_enable(32'hAAAA);
 
-        h.test(0, 0, 0, 0, 0, 0, 0);
+    h.test(0, 0, 0, 0, 0, 0, 0);
     h.test(1, 0, 0, 0, 1, 0, 0);
     h.test(2, 0, 0, 0, 2, 0, 0);
     h.test(3, 0, 0, 0, 3, 0, 0);
@@ -65541,9 +65541,7 @@ module decoder_tb;
     h.test(65533, 34, 5, 7, 0, 63, 0);
     h.test(65534, 34, 6, 7, 0, 63, 0);
     h.test(65535, 34, 7, 7, 0, 63, 0);
+    h.finish();
+  end
 
-        h.finish();
-    end
-
-    endmodule
-    
+endmodule
